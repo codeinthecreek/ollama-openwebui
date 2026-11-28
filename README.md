@@ -43,6 +43,32 @@ The Ollama service in `compose.yml` sets:
 
 After changing `compose.yml`, restart with `docker compose down && docker compose up -d`.
 
+## Open WebUI tips for small GPUs
+
+These tips apply to small models on GPUs with limited VRAM. Set them per model under Admin Panel → Settings →
+Models → *model* → Capabilities / Advanced Params.
+
+- **Turn off Builtin Tools for small models.** For models that support tool
+  calling, Open WebUI adds the definitions of all its enabled built-in tools
+  (memory, notes, calendar, automations, code interpreter, ...) to every
+  request. That can add about 7k tokens, so even a one-word chat prompt
+  overflows the default 4096-token context with
+  `request (7267 tokens) exceeds the available context size`. Untick
+  **Builtin Tools** under Capabilities, or set Function Calling to **Legacy**.
+- **Set `num_gpu` to 99 to keep the whole model on the GPU.** Ollama's VRAM
+  estimate is cautious and may leave some layers on the CPU even when there is
+  room. Check with `docker exec ollama ollama ps`: the PROCESSOR column should
+  read `100% GPU`. Running fully on the GPU can be noticeably faster than a
+  partial CPU/GPU split.
+- **Pick a context length that fits.** With `OLLAMA_KV_CACHE_TYPE=q8_0`, each
+  4k of context costs about 310 MiB of VRAM for `qwen3:4b-instruct`. On a 4 GB
+  card, 8192 still fits entirely on the GPU; the Ollama default of 4096 is
+  enough once built-in tools are off. Watch free VRAM with `nvidia-smi`.
+- **Check per-chat overrides.** Settings changed in a chat's Controls panel
+  (`num_ctx`, `num_gpu`, `num_thread`, ...) are saved with that chat and
+  override the model's settings. For example, `num_gpu: 0` forces CPU-only
+  inference. Reset them to Default, or start a new chat.
+
 ## Some suggested models for a GPU with limited VRAM
 
 Short names default to the `:latest` tag. Running `ollama pull` again later
